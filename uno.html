@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>UNO GAME </title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --green:#00a86b; --red:#d83434; --blue:#1767c0; --yellow:#f2c94c; --card-back:#111;
+    --table:#065f46;
+  }
+  *{box-sizing:border-box}
+  body{
+    font-family:Poppins,system-ui,Arial;
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    background:linear-gradient(180deg,#044f3a 0%, #062e24 100%);
+    color:#fff;
+    padding:18px;
+  }
+
+  header{ text-align:center; margin-bottom:8px; }
+  h1{ margin:0; font-size:2.2rem; color:#ffd54a; text-shadow:0 3px 10px rgba(0,0,0,0.6); }
+
+  .board{
+    width:100%;
+    max-width:1100px;
+    background:rgba(255,255,255,0.04);
+    border-radius:14px;
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .hand-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    min-height:120px;
+    flex-wrap:wrap;
+  }
+
+  .hand-title{ text-align:center; margin:4px 0; font-weight:600; color:#fff; }
+
+  .card {
+    width:90px;
+    height:140px;
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+    font-size:20px;
+    color:#fff;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.45);
+    cursor:pointer;
+    user-select:none;
+    position:relative;
+    overflow:hidden;
+    border:4px solid rgba(255,255,255,0.04);
+    background-size:cover;
+    background-position:center;
+    transition:transform .18s, box-shadow .18s;
+  }
+  .card:hover{ transform:translateY(-6px) rotate(-3deg); box-shadow:0 18px 30px rgba(0,0,0,0.6); }
+
+  /* color classes for fallback */
+  .red{ background: linear-gradient(180deg,var(--red), #9f2a2a); }
+  .green{ background: linear-gradient(180deg,var(--green), #007a57); }
+  .blue{ background: linear-gradient(180deg,var(--blue), #0b4f9b); }
+  .yellow{ background: linear-gradient(180deg,var(--yellow), #e0b93b); color:#222; }
+  .wild{ background: linear-gradient(180deg,#0b0b0b,#222); }
+
+  /* fallback label inside */
+  .card .label{
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.6);
+    font-size:26px;
+  }
+
+  /* small overlay for value (top-left) */
+  .card .corner {
+    position:absolute; top:6px; left:6px; font-weight:800; font-size:18px;
+    background:rgba(255,255,255,0.12); padding:4px 6px; border-radius:6px;
+  }
+
+  .center-area{
+    display:flex; gap:24px; align-items:center; justify-content:center; flex-wrap:wrap;
+    margin:6px 0 12px;
+  }
+
+  .pile{
+    display:flex; flex-direction:column; gap:12px; align-items:center;
+  }
+
+  .pile .single{
+    width:100px; text-align:center;
+  }
+
+  .controls{ display:flex; gap:10px; justify-content:center; margin-top:6px; flex-wrap:wrap; }
+
+  .btn{
+    padding:10px 16px; border-radius:12px; border:0; cursor:pointer; font-weight:600;
+    background:linear-gradient(135deg,#2d9cdb,#2f74ff); color:white; box-shadow:0 8px 18px rgba(0,0,0,0.4);
+  }
+  .btn.warn{ background:linear-gradient(135deg,#ff7a59,#ff3d3d); }
+  .btn.secondary{ background:linear-gradient(135deg,#51d88a,#2dbf7e); }
+
+  .status{ text-align:center; font-weight:600; }
+
+  /* modal color chooser */
+  .modal{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    background:rgba(0,0,0,0.5);
+  }
+  .modal .card-chooser{
+    background:white; color:#111; padding:18px; border-radius:12px; display:flex; gap:12px; align-items:center;
+  }
+  .color-btn{
+    width:56px; height:56px; border-radius:8px; cursor:pointer; border:3px solid rgba(255,255,255,0.2);
+  }
+  .color-btn.red{ background:var(--red)}
+  .color-btn.green{ background:var(--green)}
+  .color-btn.blue{ background:var(--blue)}
+  .color-btn.yellow{ background:var(--yellow)}
+
+  /* small responsive */
+  @media (max-width:640px){
+    .card{ width:64px; height:100px; font-size:16px; }
+    .center-area{ gap:10px; }
+  }
+</style>
+</head>
+<body>
+<header><h1>UNO Game </h1></header>
+
+<div class="board">
+  <div>
+    <div class="hand-title">Komputer (Kartu tertutup)</div>
+    <div id="aiHand" class="hand-row"></div>
+  </div>
+
+  <div class="center-area">
+    <div class="pile">
+      <div class="hand-title">Tumpukan Ambil: <span id="stackCount">0</span></div>
+      <div class="single"><div id="deckTop" class="card green" title="Deck (klik untuk ambil jika giliranmu)"><div class="label">Deck</div></div></div>
+    </div>
+
+    <div class="pile">
+      <div class="hand-title">Kartu Tengah</div>
+      <div class="single"><div id="centerCard" class="card wild"><div class="label">?</div></div></div>
+    </div>
+
+    <div class="pile">
+      <div class="hand-title">Discard</div>
+      <div class="single"><div id="discardBack" class="card" style="background:var(--card-back)"><div class="label">Back</div></div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="hand-title">Kartu Kamu</div>
+    <div id="playerHand" class="hand-row"></div>
+  </div>
+
+  <div class="controls">
+    <button id="drawBtn" class="btn secondary">Tarik 1</button>
+    <button id="passBtn" class="btn warn">Lewati / Ambil Stack</button>
+    <button id="newBtn" class="btn">Mulai Ulang</button>
+  </div>
+
+  <div class="status" id="status">Giliran: <strong id="turnLabel">Pemain</strong></div>
+</div>
+
+<!-- warna chooser untuk Wild -->
+<div class="modal" id="colorModal">
+  <div class="card-chooser">
+    <div>Pilih warna untuk Wild:</div>
+    <div class="color-btn red" data-color="red"></div>
+    <div class="color-btn green" data-color="green"></div>
+    <div class="color-btn blue" data-color="blue"></div>
+    <div class="color-btn yellow" data-color="yellow"></div>
+  </div>
+</div>
+
+<script>
+/*
+  UNO 2-player simplified engine
+  - deck uses logical cards; tries to load image from cards/... if available
+  - stacking: +2 and +4 accumulate in stackCount
+  - if stackCount > 0: next player must play +2 or +4 to stack, otherwise draw stackCount and skip
+  - Wild and Wild+4 open color modal for player selection
+  - Reverse acts as Skip for 2-player game
+  - AI is simple rule-based
+*/
+
+// --- Configuration & helpers
+const colors = ['red','green','blue','yellow'];
+const numberValues = ['0','1','2','3','4','5','6','7','8','9'];
+const actionValues = ['Skip','Reverse','+2'];
+const wildValues = ['Wild','+4'];
+
+let deck = [], discard = [];
+let playerHand = [], aiHand = [];
+let currentColor = null, currentValue = null;
+let turn = 'player'; // 'player' or 'ai'
+let stackCount = 0; // accumulated +2/+4
+let gameOver = false;
+
+const playerHandDiv = document.getElementById('playerHand');
+const aiHandDiv = document.getElementById('aiHand');
+const centerCardDiv = document.getElementById('centerCard');
+const deckTopDiv = document.getElementById('deckTop');
+const stackCountSpan = document.getElementById('stackCount');
+const turnLabel = document.getElementById('turnLabel');
+const statusDiv = document.getElementById('status');
+
+const colorModal = document.getElementById('colorModal');
+
+function createDeck(){
+  deck = [];
+  // for each color: one 0, two each 1-9 and action (UNO real rules have duplicates for 1-9 and actions),
+  colors.forEach(color => {
+    deck.push(cardObj(color,'0'));
+    for(let i=1;i<=9;i++){ deck.push(cardObj(color,String(i))); deck.push(cardObj(color,String(i))); }
+    actionValues.forEach(val => { deck.push(cardObj(color,val)); deck.push(cardObj(color,val)); });
+  });
+  // wilds
+  for(let i=0;i<4;i++){ deck.push(cardObj('wild','Wild')); deck.push(cardObj('wild','+4')); }
+  shuffle(deck);
+}
+
+function cardObj(color,value){
+  return {color, value};
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+}
+
+// draw single from deck, if empty, reshuffle discard (except top)
+function drawOne(){
+  if(deck.length===0){
+    const top = discard.pop();
+    deck = discard;
+    discard = [top];
+    shuffle(deck);
+  }
+  return deck.pop();
+}
+
+// build initial hands and center
+function startGame(){
+  createDeck();
+  discard = [];
+  playerHand = []; aiHand = [];
+  for(let i=0;i<7;i++){ playerHand.push(drawOne()); aiHand.push(drawOne()); }
+  let starter = drawOne();
+  // ensure starter is not wild+4 to simplify; if action, it still becomes center but effects not applied immediately
+  discard.push(starter);
+  currentColor = starter.color==='wild' ? null : starter.color;
+  currentValue = starter.value;
+  stackCount = 0;
+  turn = 'player';
+  gameOver = false;
+  updateUI();
+}
+
+// UI helpers
+function getImagePath(card){
+  // try to map to user's supplied images if available (some common filename patterns)
+  // prefer patterns like "VALUE COLOR.jpg" or special names for wild/+4/back
+  let v = card.value;
+  let c = card.color;
+  // special mapping
+  if(c==='wild' && (v==='+4' || v==='Wild+4' || v==='+4')) return 'cards/4 plus card.jpg';
+  if(c==='wild' && (v==='Wild' || v==='wild')) return 'cards/color card.jpg';
+  // common pattern: "VALUE COLOR.jpg" (e.g. "1 green.jpg")
+  // convert value like "+2" to "plus2"?? we'll just use raw and rely on onerror fallback
+  return `cards/${v} ${c}.jpg`;
+}
+
+function renderCardElement(card, forPlayer=true){
+  // returns a DOM element for a card. forPlayer=false shows back image
+  const el = document.createElement('div');
+  el.classList.add('card');
+  el.dataset.color = card.color;
+  el.dataset.value = card.value;
+  // attempt to load image
+  const imgPath = getImagePath(card);
+  const img = new Image();
+  img.src = imgPath;
+  img.onload = ()=>{ el.style.backgroundImage = `url("${imgPath}")`; }
+  img.onerror = ()=>{ // fallback style
+    el.classList.add(card.color==='wild' ? 'wild' : card.color);
+    el.innerHTML = `<div class="corner">${card.value}</div><div class="label">${card.value}</div>`;
+  };
+
+  if(forPlayer){
+    el.addEventListener('click', ()=> onPlayerClickCard(card));
+  }
+  return el;
+}
+
+function renderUIHands(){
+  // player
+  playerHandDiv.innerHTML='';
+  playerHand.forEach((c, idx)=>{
+    const el = renderCardElement(c,true);
+    playerHandDiv.appendChild(el);
+  });
+
+  // AI: show backs only
+  aiHandDiv.innerHTML='';
+  for(let i=0;i<aiHand.length;i++){
+    const back = document.createElement('div');
+    back.className='card';
+    // try user back image
+    const backImg = new Image();
+    backImg.src='cards/backdorr uno.jpg';
+    backImg.onload = ()=> back.style.backgroundImage = `url("cards/backdorr uno.jpg")`;
+    backImg.onerror = ()=> { back.classList.add('wild'); back.innerHTML='<div class="label">UNO</div>'; }
+    aiHandDiv.appendChild(back);
+  }
+}
+
+function renderCenter(){
+  centerCardDiv.innerHTML = '';
+  const card = discard[discard.length-1];
+  const el = renderCardElement(card,false);
+  // show value and border indicating current color
+  el.style.border = `4px solid rgba(255,255,255,0.06)`;
+  // if currentColor chosen by wild, highlight top with that color
+  if(currentColor && currentColor!=='wild'){
+    el.style.boxShadow = `0 8px 20px rgba(0,0,0,0.6), 0 0 0 6px ${getCSSColor(currentColor)}33`;
+  }
+  centerCardDiv.appendChild(el);
+}
+
+function getCSSColor(c){
+  if(c==='red') return 'var(--red)';
+  if(c==='green') return 'var(--green)';
+  if(c==='blue') return 'var(--blue)';
+  if(c==='yellow') return 'var(--yellow)';
+  return '#fff';
+}
+
+function updateUI(){
+  stackCountSpan.textContent = stackCount;
+  renderUIHands();
+  renderCenter();
+  turnLabel.textContent = turn === 'player' ? 'Pemain' : 'Komputer';
+  // update status
+  let s = `Giliran: ${turn === 'player' ? 'Pemain' : 'Komputer'}`;
+  if(stackCount>0) s += ` • Tumpukan +${stackCount}`;
+  statusDiv.textContent = s;
+}
+
+// --- Game rules
+
+function cardPlayable(card){
+  // playable when: color matches currentColor OR value matches currentValue OR card is wild
+  if(card.color === 'wild') return true;
+  if(stackCount>0){
+    // if there's a stack, only +2 or +4 may be played
+    return card.value === '+2' || card.value === '+4';
+  }
+  if(currentColor && card.color === currentColor) return true;
+  if(card.value === currentValue) return true;
+  return false;
+}
+
+function onPlayerClickCard(card){
+  if(gameOver) return;
+  if(turn !== 'player'){ alert('Bukan giliranmu!'); return; }
+
+  // if stack active, only allow +2/+4 plays
+  if(stackCount>0 && !(card.value==='+2' || card.value==='+4')){
+    alert('Anda harus membalas tumpukan dengan +2 atau +4 atau ambil tumpukan.');
+    return;
+  }
+
+  if(!cardPlayable(card)){ alert('Kartu tidak bisa dimainkan!'); return; }
+
+  // play the card
+  playCardFromHand('player', card);
+}
+
+function playCardFromHand(who, card){
+  // remove from respective hand
+  const hand = (who==='player')?playerHand:aiHand;
+  const idx = hand.findIndex(c => c.color===card.color && c.value===card.value);
+  if(idx<0) return; // safety
+  hand.splice(idx,1);
+
+  // put to discard
+  discard.push(card);
+  currentValue = card.value;
+  // special effects
+  if(card.color === 'wild'){
+    // if player: open modal to pick color; if AI: pick color automatically (color they have most)
+    if(who==='player'){
+      openColorModal((chosen)=>{
+        currentColor = chosen;
+        // If it's +4, increment stack
+        if(card.value === '+4') { stackCount += 4; }
+        nextAfterPlay(card);
+      });
+      return; // wait modal
+    } else {
+      currentColor = chooseAIColor();
+      if(card.value === '+4') stackCount += 4;
+    }
+  } else {
+    currentColor = card.color;
+    // stacking for +2
+    if(card.value === '+2') stackCount += 2;
+    // Reverse acts like Skip in 2 players: skip next
+    if(card.value === 'Reverse' || card.value === 'Skip'){ /* handled in nextAfterPlay */ }
+    // Non-special: nothing else
+  }
+
+  nextAfterPlay(card);
+}
+
+function nextAfterPlay(card){
+  // check win
+  checkWin();
+
+  // handle special cards effect on next player
+  if(card.value === 'Skip'){
+    // skip next player's turn
+    turn = (turn==='player') ? 'player' : 'ai'; // with two players skipping the other => keep same player? simpler: flip twice
+    // implement skip: flip turn then immediately flip back so next player lost turn
+    turn = turn === 'player' ? 'ai' : 'player';
+    // skip:
+    // after skipping, switch back to the player who played? realistically: if player played Skip, opponent skipped and turn returns to player.
+    // implement by flipping turn to opponent and then applying skip by flipping again
+    turn = (turn === 'player') ? 'ai' : 'player';
+  } else if(card.value === 'Reverse'){
+    // with 2 players: acts like skip
+    turn = (turn === 'player') ? 'ai' : 'player';
+    // and then skip: flip again
+    turn = (turn === 'player') ? 'ai' : 'player';
+  } else if(card.value === '+2'){
+    // simply pass turn to opponent — they must handle stack on their turn
+    turn = (turn === 'player') ? 'ai' : 'player';
+  } else if(card.value === '+4'){
+    turn = (turn === 'player') ? 'ai' : 'player';
+  } else {
+    // normal card => switch turn
+    turn = (turn === 'player') ? 'ai' : 'player';
+  }
+
+  updateUI();
+
+  // if it becomes AI turn, let AI play after small delay
+  if(turn === 'ai' && !gameOver){
+    setTimeout(aiPlayTurn, 800);
+  }
+}
+
+function checkWin(){
+  if(playerHand.length===0){ alert('🎉 Kamu MENANG!'); gameOver=true; updateUI(); }
+  if(aiHand.length===0){ alert('Komputer MENANG 😭'); gameOver=true; updateUI(); }
+}
+
+// Player actions: draw 1 or pass & take stack
+document.getElementById('drawBtn').addEventListener('click', ()=>{
+  if(gameOver) return;
+  if(turn !== 'player'){ alert('Bukan giliranmu'); return; }
+
+  if(stackCount>0){
+    alert('Ada tumpukan, kamu harus membalas +2/+4 atau ambil seluruh tumpukan menggunakan tombol "Lewati / Ambil Stack".');
+    return;
+  }
+  // draw one
+  const c = drawOne();
+  playerHand.push(c);
+  updateUI();
+  // if drawn playable, player may play it (we won't auto-play)
+});
+
+document.getElementById('passBtn').addEventListener('click', ()=>{
+  if(gameOver) return;
+  if(turn !== 'player'){ alert('Bukan giliranmu'); return; }
+  // if stackCount>0 => pick up stack
+  if(stackCount>0){
+    for(let i=0;i<stackCount;i++){
+      playerHand.push(drawOne());
+    }
+    alert(`Kamu mengambil ${stackCount} kartu.`);
+    stackCount = 0;
+    // after taking stack, skip player's turn (i.e., switch to AI)
+    turn = 'ai';
+    updateUI();
+    setTimeout(aiPlayTurn, 600);
+    return;
+  }
+  // otherwise normal pass: end turn
+  turn = 'ai';
+  updateUI();
+  setTimeout(aiPlayTurn,600);
+});
+
+// restart
+document.getElementById('newBtn').addEventListener('click', ()=> {
+  if(confirm('Mulai permainan baru?')) startGame();
+});
+
+// color modal handlers
+function openColorModal(callback){
+  colorModal.style.display = 'flex';
+  const btns = colorModal.querySelectorAll('.color-btn');
+  btns.forEach(b => {
+    b.onclick = ()=>{
+      const chosen = b.dataset.color;
+      colorModal.style.display = 'none';
+      if(typeof callback === 'function') callback(chosen);
+    };
+  });
+}
+
+// AI helpers
+function chooseAIColor(){
+  // pick the color AI has most
+  const counts = {red:0,green:0,blue:0,yellow:0};
+  aiHand.forEach(c => { if(colors.includes(c.color)) counts[c.color]++; });
+  return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0] || 'red';
+}
+
+function aiPlayTurn(){
+  if(gameOver) return;
+  // AI logic:
+  // 1) if stackCount>0: try to find +2 or +4 to stack (prefer +4 if available)
+  // 2) else try to play first playable card: prefer non-wild matching color/value, else wild
+  // 3) if cannot play: if stackCount>0 => draw stackCount; else draw one
+  let played = false;
+
+  // helper find index
+  const findIndex = (pred) => aiHand.findIndex(pred);
+
+  if(stackCount>0){
+    // try to play +4 first
+    let idx = findIndex(c => c.value==='+4');
+    if(idx===-1) idx = findIndex(c => c.value==='+2');
+    if(idx!==-1){
+      const card = aiHand[idx];
+      playCardFromHand('ai', card);
+      played = true;
+    } else {
+      // take stack
+      for(let i=0;i<stackCount;i++) aiHand.push(drawOne());
+      alert(`Komputer mengambil ${stackCount} kartu.`);
+      stackCount = 0;
+      // skip AI's turn after drawing (i.e., switch to player)
+      turn = 'player';
+      updateUI();
+      return;
+    }
+  } else {
+    // normal play: prefer same color or same value
+    let idx = findIndex(c => (c.color !== 'wild') && (c.color === currentColor || c.value === currentValue));
+    if(idx===-1){
+      // try wild
+      idx = findIndex(c => c.color === 'wild');
+    }
+    if(idx!==-1){
+      const card = aiHand[idx];
+      playCardFromHand('ai', card);
+      played = true;
+    } else {
+      // draw one
+      const drawn = drawOne();
+      aiHand.push(drawn);
+      // if drawn playable, play it immediately (simple rule)
+      if(cardPlayable(drawn)){
+        playCardFromHand('ai', drawn);
+      } else {
+        // end turn
+        turn = 'player';
+      }
+    }
+  }
+  updateUI();
+}
+
+// initialize
+startGame();
+</script>
+</body>
+</html>
